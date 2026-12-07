@@ -321,7 +321,7 @@
             {can(me, "users:create") && <button onClick={() => setEditing(null)}>+ Thêm người dùng</button>}
           </div>
           <UserTable users={users} me={me} offset={(meta.page - 1) * meta.limit}
-            onEdit={setEditing} onAssign={setAssigning} onToggleLock={toggleLock} onDelete={deleteUser} />
+            onEdit={setEditing} onAssign={setAssigning} onToggleLock={toggleLock} onDelete={deleteUser} onShowPerms={setViewingPerms} />
           <Pagination meta={meta} limit={limit} onPageChange={setPage} onLimitChange={changeFilter(setLimit)} />
           {editing !== undefined && (
             <UserModal user={editing} roles={roles} me={me} notify={notify}
@@ -348,7 +348,7 @@
       return <input placeholder="Tìm theo họ tên, email (tối thiểu 2 ký tự)…" value={input} onChange={(e) => setInput(e.target.value)} />;
     }
 
-    function UserTable({ users, me, offset, onEdit, onAssign, onToggleLock, onDelete }) {
+    function UserTable({ users, me, offset, onEdit, onAssign, onToggleLock, onDelete, onShowPerms }) {
       return (
         <div className="table-wrap">
           <table>
