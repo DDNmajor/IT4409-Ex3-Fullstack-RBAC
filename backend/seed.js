@@ -84,10 +84,15 @@ const USERS = [
   },
   {
     fullName: "Phạm Quốc Khánh",
-    email: "khanh1dau1may@gmail.com",
-    roles: ["member", "tro-giang"],
+    email: "khanh.pq225138@sis.hust.edu.vn",
+    roles: ["member", "tro-giang"], // giữ vai trò tự tạo để T21 (xóa role đang dùng) ra 409
   },
-  // TODO: thêm Trần Bá Lợi khi có email; thêm các bạn ngồi xung quanh (vai trò member)
+  {
+    fullName: "Trần Bá Lợi",
+    email: "loi.tb225358@sis.hust.edu.vn",
+    roles: ["member"], // CHỈ member: dùng cho T02, T23 (member bị 403)
+  },
+  // TODO: thêm các bạn ngồi xung quanh (vai trò member)
 ];
 
 async function seed() {
