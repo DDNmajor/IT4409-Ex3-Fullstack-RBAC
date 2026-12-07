@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 
 const User = require("../models/User");
 const Role = require("../models/Role");
+const Permission = require("../models/Permission");
 
 const {
   fail,
@@ -381,6 +382,37 @@ router.get(
       data: roles,
       meta: { totalItems: roles.length },
     });
+  }
+);
+
+// GET /users/:userId/permissions — quyền hiệu lực + nguồn gốc (mở rộng)
+router.get(
+  "/:userId/permissions",
+  requirePermission("users:read"),
+  loadUser,
+  async (req, res) => {
+    const roles = (req.targetUser.roles || []).filter((role) => role && role.code);
+
+    const sources = new Map();
+    for (const role of roles) {
+      for (const code of role.permissions) {
+        if (!sources.has(code)) sources.set(code, []);
+        sources.get(code).push(roleSummary(role));
+      }
+    }
+
+    const permissions = await Permission.find({ code: { $in: [...sources.keys()] } })
+      .sort({ resource: 1, code: 1 });
+
+    const data = permissions.map((p) => ({
+      code: p.code,
+      resource: p.resource,
+      action: p.action,
+      description: p.description,
+      grantedBy: sources.get(p.code),
+    }));
+
+    res.json({ data, meta: { totalItems: data.length } });
   }
 );
 

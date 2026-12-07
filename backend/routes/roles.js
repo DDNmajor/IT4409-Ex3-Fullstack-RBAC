@@ -14,6 +14,7 @@ const {
   escapeRegex,
   pageMeta,
   roleView,
+  userView,
 } = require("../utils/http");
 
 const { authenticate, requirePermission } = require("../middleware/auth");
@@ -292,6 +293,43 @@ router.get(
     res.json({
       data: permissions.map(permissionView),
       meta: { totalItems: permissions.length },
+    });
+  }
+);
+
+// GET /roles/:roleId/users — người dùng đang mang vai trò (mở rộng)
+router.get(
+  "/:roleId/users",
+  requirePermission("roles:read", "users:read"),
+  loadRole,
+  async (req, res) => {
+    const details = [];
+    const { page, limit } = parsePaging(req.query, details);
+
+    if (details.length) {
+      return fail(
+        res,
+        400,
+        "INVALID_QUERY_PARAMETER",
+        "Tham số truy vấn không hợp lệ.",
+        details
+      );
+    }
+
+    const filter = { roles: req.targetRole._id, status: { $ne: "deleted" } };
+
+    const [users, totalItems] = await Promise.all([
+      User.find(filter)
+        .populate("roles")
+        .sort({ fullName: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      User.countDocuments(filter),
+    ]);
+
+    res.json({
+      data: users.map(userView),
+      meta: pageMeta(page, limit, totalItems),
     });
   }
 );

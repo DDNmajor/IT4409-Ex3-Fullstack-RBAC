@@ -9,7 +9,6 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
   <style>
-    /* CSS tối giản: chỉ đủ để dùng được + responsive 768px (mục 4.9) */
     body { font-family: sans-serif; margin: 0; }
     .container { max-width: 1100px; margin: auto; padding: 12px; }
     .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -52,7 +51,6 @@
     const { useState, useEffect, useCallback, useRef } = React;
 
     // Chạy ở máy (Live Server) -> backend local; trang online -> backend trên Render.
-    // Muốn thử với mock server của giảng viên: chỉ đổi API_BASE.
     const API_BASE = ["localhost", "127.0.0.1"].includes(location.hostname)
       ? "http://localhost:3001/api/v1"
       : "https://it4409-rbac-jk8p.onrender.com/api/v1";
@@ -61,17 +59,14 @@
     const getToken = () => sessionStorage.getItem(TOKEN_KEY);
     const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
 
-    // 60 giây: Render bản free "ngủ" sau ~15 phút, lần gọi đầu mất khoảng 50 giây để thức dậy
     const api = axios.create({ baseURL: API_BASE, timeout: 60000 });
 
-    // Gắn Bearer token cho MỌI request (component không tự gắn header)
     api.interceptors.request.use((config) => {
       const token = getToken();
       if (token) config.headers.Authorization = `Bearer ${token}`;
       return config;
     });
 
-    // Chuẩn hóa lỗi thành { status, code, message, details } + xử lý 401 tập trung
     api.interceptors.response.use(
       (res) => res,
       (error) => {
@@ -114,7 +109,7 @@
       return e;
     };
 
-    // ---------------- App ----------------
+    //App
     function App() {
       const [me, setMe] = useState(null);
       const [checking, setChecking] = useState(!!getToken());
@@ -190,7 +185,7 @@
       );
     }
 
-    // ---------------- Đăng nhập ----------------
+    //Đăng nhập
     function LoginPage({ onLoggedIn }) {
       const [form, setForm] = useState({ email: "", password: "" });
       const [error, setError] = useState("");
@@ -225,7 +220,7 @@
       );
     }
 
-    // ---------------- Modal dùng chung ----------------
+    //Modal dùng chung
     function Modal({ title, onClose, children }) {
       return (
         <div className="modal-overlay" onClick={onClose}>
@@ -237,7 +232,7 @@
       );
     }
 
-    // ---------------- Tab Người dùng ----------------
+    //Tab Người dùng
     function UsersPage({ me, notify, reloadMe }) {
       const [users, setUsers] = useState([]);
       const [meta, setMeta] = useState({ page: 1, limit: 5, totalItems: 0, totalPages: 1 });
@@ -249,6 +244,7 @@
       const [roles, setRoles] = useState([]);
       const [editing, setEditing] = useState(undefined); // undefined: đóng, null: thêm, object: sửa
       const [assigning, setAssigning] = useState(null);
+      const [viewingPerms, setViewingPerms] = useState(null);
 
       const handleError = useCallback((err) => {
         if (err.status === 401) return; // interceptor đã đưa về màn đăng nhập + báo hết phiên
@@ -335,6 +331,9 @@
             <RoleAssignModal user={assigning} roles={roles} me={me} notify={notify}
               onClose={() => setAssigning(null)} onSaved={() => { setAssigning(null); fetchUsers(); reloadMe().catch(() => {}); }} />
           )}
+          {viewingPerms && (
+            <UserPermissionsModal user={viewingPerms} onError={handleError} onClose={() => setViewingPerms(null)} />
+          )}
         </div>
       );
     }
@@ -371,6 +370,7 @@
                     <td>
                       {can(me, "users:update") && <button onClick={() => onEdit(u)}>Sửa</button>}
                       {can(me, "roles:assign") && can(me, "roles:read") && <button onClick={() => onAssign(u)}>Vai trò</button>}
+                      <button onClick={() => onShowPerms(u)}>Quyền</button>
                       {can(me, "users:update") && (
                         <button disabled={isSelf} onClick={() => onToggleLock(u)}>{u.status === "locked" ? "Mở khóa" : "Khóa"}</button>
                       )}
@@ -399,7 +399,43 @@
         </div>
       );
     }
+    // Quyền hiệu lực của 1 người dùng + vai trò nào cấp quyền đó
+    function UserPermissionsModal({ user, onError, onClose }) {
+      const [items, setItems] = useState(null); // null = đang tải
 
+      useEffect(() => {
+        (async () => {
+          try {
+            const { data } = await api.get(`/users/${user.id}/permissions`);
+            setItems(data.data);
+          } catch (err) {
+            onError(err);
+            onClose(); // lỗi (403/404) -> đóng modal, toast đã báo
+          }
+        })();
+      }, [user.id]);
+
+      return (
+        <Modal title={`Quyền hiệu lực của ${user.fullName}`} onClose={onClose}>
+          {items === null ? <p>Đang tải…</p> : items.length === 0 ? (
+            <p className="muted">Không có quyền quản trị.</p>
+          ) : (
+            <table>
+              <thead><tr><th>Quyền</th><th>Đến từ vai trò</th></tr></thead>
+              <tbody>
+                {items.map((p) => (
+                  <tr key={p.code}>
+                    <td>{p.code}<div className="muted">{p.description}</div></td>
+                    <td>{p.grantedBy.map((r) => <span key={r.id} className="badge">{r.name}</span>)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <div className="modal-actions"><button onClick={onClose}>Đóng</button></div>
+        </Modal>
+      );
+    }
     function UserModal({ user, roles, me, notify, onClose, onSaved }) {
       const isNew = !user;
       const [form, setForm] = useState({
@@ -548,6 +584,7 @@
       const [roles, setRoles] = useState([]);
       const [catalog, setCatalog] = useState([]);
       const [editing, setEditing] = useState(undefined); // undefined: đóng, null: thêm, object: sửa
+      const [viewingUsers, setViewingUsers] = useState(null);
 
       const handleError = useCallback((err) => {
         if (err.status === 401) return; // interceptor đã đưa về màn đăng nhập + báo hết phiên
@@ -598,7 +635,11 @@
                     <td>{r.code}</td>
                     <td>{r.name}{r.description && <div className="muted">{r.description}</div>}</td>
                     <td>{r.permissions.map((p) => <span key={p} className="badge">{p}</span>)}</td>
-                    <td>{r.userCount}</td>
+                    <td>
+                      {can(me, "users:read")
+                        ? <button onClick={() => setViewingUsers(r)}>{r.userCount}</button>
+                        : r.userCount}
+                    </td>
                     <td>{r.isSystem ? "Hệ thống" : "Tùy chỉnh"}</td>
                     <td>
                       {can(me, "roles:update") && <button onClick={() => setEditing(r)}>Sửa</button>}
@@ -614,7 +655,54 @@
               onClose={() => setEditing(undefined)}
               onSaved={() => { setEditing(undefined); load(); reloadMe().catch(() => {}); }} />
           )}
+          {viewingUsers && (
+            <RoleUsersModal role={viewingUsers} onError={handleError} onClose={() => setViewingUsers(null)} />
+          )}
         </div>
+      );
+    }
+
+    // Danh sách người dùng đang mang 1 vai trò (có phân trang, tái dùng Pagination)
+    function RoleUsersModal({ role, onError, onClose }) {
+      const [users, setUsers] = useState([]);
+      const [meta, setMeta] = useState({ page: 1, limit: 5, totalItems: 0, totalPages: 1 });
+      const [page, setPage] = useState(1);
+      const [limit, setLimit] = useState(5);
+
+      useEffect(() => {
+        (async () => {
+          try {
+            const { data } = await api.get(`/roles/${role.id}/users`, { params: { page, limit } });
+            setUsers(data.data);
+            setMeta(data.meta);
+          } catch (err) {
+            onError(err);
+          }
+        })();
+      }, [role.id, page, limit]);
+
+      return (
+        <Modal title={`Người dùng có vai trò ${role.name}`} onClose={onClose}>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Họ tên</th><th>Email</th><th>Trạng thái</th></tr></thead>
+              <tbody>
+                {users.length === 0 ? (
+                  <tr><td colSpan="3">Không có dữ liệu</td></tr>
+                ) : users.map((u) => (
+                  <tr key={u.id}>
+                    <td>{u.fullName}</td>
+                    <td>{u.email}</td>
+                    <td><span className={`badge ${u.status}`}>{u.status === "locked" ? "Đã khóa" : "Hoạt động"}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination meta={meta} limit={limit} onPageChange={setPage}
+            onLimitChange={(n) => { setLimit(n); setPage(1); }} />
+          <div className="modal-actions"><button onClick={onClose}>Đóng</button></div>
+        </Modal>
       );
     }
 
@@ -707,7 +795,7 @@
       );
     }
 
-    // ---------------- Tab Hồ sơ của tôi ----------------
+    //Tab Hồ sơ của tôi
     function MyProfile({ me }) {
       return (
         <div>
