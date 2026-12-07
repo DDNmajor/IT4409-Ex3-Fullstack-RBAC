@@ -50,9 +50,4 @@ router.post("/auth/tokens", async (req, res) => {
   return res.json({ tokenType: "Bearer", accessToken, expiresIn: ACCESS_TTL });
 });
 
-// M1. GET /me — hồ sơ + vai trò + quyền hiệu lực (đã sắp xếp)
-router.get("/me", authenticate, (req, res) => {
-  res.json({ ...userView(req.user), permissions: [...req.permissions].sort() });
-});
-
 module.exports = router;

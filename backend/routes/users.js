@@ -15,6 +15,7 @@ const {
   pageMeta,
   userView,
   roleSummary,
+  PASSWORD_RE,
 } = require("../utils/http");
 
 const { authenticate, requirePermission } = require("../middleware/auth");
@@ -61,8 +62,6 @@ async function loadRole(req, res, next) {
 }
 
 const isSelf = (req) => String(req.targetUser._id) === String(req.user._id);
-
-const PASSWORD_RE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
 // GET /users
 router.get(

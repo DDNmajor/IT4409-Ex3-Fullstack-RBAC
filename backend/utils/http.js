@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-
+const PASSWORD_RE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 // Gửi lỗi theo định dạng thống nhất { error: { code, message, details? } }
 // details chỉ có khi lỗi gắn với từng trường
 function fail(res, status, code, message, details) {
@@ -102,4 +102,7 @@ module.exports = {
   userView,
   roleView,
   roleSummary,
+    roleView,
+  roleSummary,
+  PASSWORD_RE,
 };
