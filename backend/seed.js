@@ -98,6 +98,11 @@ const USERS = [
     email: "anh.vq235011@sis.hust.edu.vn",
     roles: ["member"],
   },
+  // 4 tài khoản riêng cho giảng viên kiểm tra bản online (mục 1.2 báo cáo)
+  { fullName: "Giảng viên - Super Admin", email: "gv.admin@it4409.test", roles: ["super-admin"] },
+  { fullName: "Giảng viên - User Manager", email: "gv.manager@it4409.test", roles: ["user-manager"] },
+  { fullName: "Giảng viên - Auditor", email: "gv.auditor@it4409.test", roles: ["auditor"] },
+  { fullName: "Giảng viên - Member", email: "gv.member@it4409.test", roles: ["member"] },
 ];
 
 async function seed() {
@@ -106,7 +111,6 @@ async function seed() {
     console.log("Connected to MongoDB");
 
     // Xóa sạch 3 collection rồi tạo lại -> chạy bao nhiêu lần kết quả cũng như nhau
-    // (dữ liệu do Postman tạo ra, như user ở T06 hay role ở T19, cũng bị xóa)
     await Promise.all([Permission.deleteMany({}), Role.deleteMany({}), User.deleteMany({})]);
     await Promise.all([Permission.init(), Role.init(), User.init()]); // đảm bảo unique index đã tạo
 
@@ -118,7 +122,8 @@ async function seed() {
     const password = process.env.SEED_PASSWORD || "Rbac@2026Seed!";
     const passwordHash = await bcrypt.hash(password, 10);
 
-    for (const u of USERS) {
+    // Tạo theo thứ tự NGƯỢC: danh sách mặc định sắp -createdAt (mới nhất lên đầu),
+    for (const u of [...USERS].reverse()) {
       const ids = u.roles.map((code) => {
         if (!roleId[code]) throw new Error(`Role không tồn tại: ${code}`);
         return roleId[code];
