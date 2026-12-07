@@ -1,5 +1,8 @@
 const mongoose = require("mongoose");
+
+// Dùng chung cho POST /users và PUT /me/password (bảng 1.4)
 const PASSWORD_RE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+
 // Gửi lỗi theo định dạng thống nhất { error: { code, message, details? } }
 // details chỉ có khi lỗi gắn với từng trường
 function fail(res, status, code, message, details) {
@@ -101,8 +104,6 @@ module.exports = {
   pageMeta,
   userView,
   roleView,
-  roleSummary,
-    roleView,
   roleSummary,
   PASSWORD_RE,
 };

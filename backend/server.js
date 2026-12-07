@@ -24,6 +24,7 @@ app.use(express.json({ limit: "100kb" }));
 
 // API routes
 app.use("/api/v1", require("./routes/auth"));
+app.use("/api/v1/me", require("./routes/me"));
 app.use("/api/v1/users", require("./routes/users"));
 app.use("/api/v1/roles", require("./routes/roles"));
 app.use("/api/v1/permissions", require("./routes/permissions"));
