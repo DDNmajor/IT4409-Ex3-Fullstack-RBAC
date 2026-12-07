@@ -51,14 +51,18 @@
   <script type="text/babel">
     const { useState, useEffect, useCallback, useRef } = React;
 
-    // Chỉ đổi dòng này khi chuyển giữa backend local / backend deploy / mock server
-    const API_BASE = "http://localhost:3001/api/v1";
+    // Chạy ở máy (Live Server) -> backend local; trang online -> backend trên Render.
+    // Muốn thử với mock server của giảng viên: chỉ đổi API_BASE.
+    const API_BASE = ["localhost", "127.0.0.1"].includes(location.hostname)
+      ? "http://localhost:3001/api/v1"
+      : "https://it4409-rbac-jk8p.onrender.com/api/v1";
 
     const TOKEN_KEY = "rbac_token";
     const getToken = () => sessionStorage.getItem(TOKEN_KEY);
     const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
 
-    const api = axios.create({ baseURL: API_BASE, timeout: 10000 });
+    // 60 giây: Render bản free "ngủ" sau ~15 phút, lần gọi đầu mất khoảng 50 giây để thức dậy
+    const api = axios.create({ baseURL: API_BASE, timeout: 60000 });
 
     // Gắn Bearer token cho MỌI request (component không tự gắn header)
     api.interceptors.request.use((config) => {
