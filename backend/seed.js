@@ -1,1 +1,135 @@
-// Tạo dữ liệu mẫu: 10 quyền, 4 vai trò hệ thống + 1 vai trò tự tạo, người dùng thật (đề III.1.7, III.1.11)
+require("dotenv").config();
+
+const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
+
+const Permission = require("./models/Permission");
+const Role = require("./models/Role");
+const User = require("./models/User");
+
+// Danh mục quyền CỐ ĐỊNH theo đề (trang 6) — đúng 10 mã, không thêm bớt
+const PERMISSIONS = [
+  ["users:read", "Xem danh sách và chi tiết người dùng"],
+  ["users:create", "Tạo người dùng"],
+  ["users:update", "Sửa thông tin, khóa/mở khóa người dùng"],
+  ["users:delete", "Xóa người dùng"],
+  ["roles:read", "Xem vai trò và quyền của vai trò"],
+  ["roles:create", "Tạo vai trò"],
+  ["roles:update", "Sửa vai trò, thay bộ quyền của vai trò"],
+  ["roles:delete", "Xóa vai trò"],
+  ["roles:assign", "Gán / gỡ vai trò cho người dùng"],
+  ["permissions:read", "Xem danh mục quyền"],
+].map(([code, description]) => {
+  const [resource, action] = code.split(":"); // "users:read" -> resource "users", action "read"
+  return { code, resource, action, description };
+});
+
+const ALL_PERMISSIONS = PERMISSIONS.map((p) => p.code);
+
+// 4 vai trò hệ thống theo ma trận quyền (trang 7) + 1 vai trò tự tạo
+const ROLES = [
+  {
+    code: "super-admin",
+    name: "Quản trị viên tối cao",
+    description: "Toàn quyền hệ thống",
+    isSystem: true,
+    permissions: ALL_PERMISSIONS,
+  },
+  {
+    code: "user-manager",
+    name: "Quản lý người dùng",
+    description: "Quản lý người dùng và gán vai trò",
+    isSystem: true,
+    permissions: ["users:read", "users:create", "users:update", "roles:read", "roles:assign", "permissions:read"],
+  },
+  {
+    code: "auditor",
+    name: "Kiểm toán viên",
+    description: "Chỉ xem người dùng, vai trò và danh mục quyền",
+    isSystem: true,
+    permissions: ["users:read", "roles:read", "permissions:read"],
+  },
+  {
+    code: "member",
+    name: "Thành viên",
+    description: "Người dùng thông thường, chỉ xem hồ sơ của mình",
+    isSystem: true,
+    permissions: [], // GET /me chỉ cần đăng nhập, không cần quyền
+  },
+  {
+    code: "tro-giang",
+    name: "Trợ giảng",
+    description: "Hỗ trợ xem danh sách người dùng",
+    isSystem: false, // vai trò tự tạo (yêu cầu mục 1.11)
+    permissions: ["users:read", "roles:read"],
+  },
+];
+
+// Dữ liệu thật (mục 1.11): bản thân đầu tiên là super-admin
+const USERS = [
+  {
+    fullName: "Lê Quang Huy",
+    email: "huy.lq225333@sis.hust.edu.vn",
+    roles: ["super-admin"],
+  },
+  {
+    fullName: "Nguyễn Hữu Dũng",
+    email: "dung.nh225291@sis.hust.edu.vn",
+    roles: ["user-manager"],
+  },
+  {
+    fullName: "Lê Xuân Hòa",
+    email: "hoa.lx225319@sis.hust.edu.vn",
+    roles: ["auditor"],
+  },
+  {
+    fullName: "Phạm Quốc Khánh",
+    email: "khanh1dau1may@gmail.com",
+    roles: ["member", "tro-giang"],
+  },
+  // TODO: thêm Trần Bá Lợi khi có email; thêm các bạn ngồi xung quanh (vai trò member)
+];
+
+async function seed() {
+  try {
+    await mongoose.connect(process.env.MONGODB_URI);
+    console.log("Connected to MongoDB");
+
+    // Xóa sạch 3 collection rồi tạo lại -> chạy bao nhiêu lần kết quả cũng như nhau
+    // (dữ liệu do Postman tạo ra, như user ở T06 hay role ở T19, cũng bị xóa)
+    await Promise.all([Permission.deleteMany({}), Role.deleteMany({}), User.deleteMany({})]);
+    await Promise.all([Permission.init(), Role.init(), User.init()]); // đảm bảo unique index đã tạo
+
+    // insertMany/create chạy validator của schema (updateOne + upsert thì KHÔNG)
+    await Permission.insertMany(PERMISSIONS);
+    const roles = await Role.insertMany(ROLES);
+    const roleId = Object.fromEntries(roles.map((r) => [r.code, r._id]));
+
+    const password = process.env.SEED_PASSWORD || "Rbac@2026Seed!";
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    for (const u of USERS) {
+      const ids = u.roles.map((code) => {
+        if (!roleId[code]) throw new Error(`Role không tồn tại: ${code}`);
+        return roleId[code];
+      });
+      await User.create({
+        email: u.email,
+        fullName: u.fullName,
+        phone: u.phone ?? null,
+        passwordHash,
+        roles: ids,
+      });
+    }
+
+    console.log(`Đã tạo ${PERMISSIONS.length} quyền, ${roles.length} role, ${USERS.length} người dùng.`);
+    console.log(`Mật khẩu mặc định: ${password}`);
+  } catch (err) {
+    console.error("Seed failed:", err.message);
+    process.exitCode = 1;
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+seed();

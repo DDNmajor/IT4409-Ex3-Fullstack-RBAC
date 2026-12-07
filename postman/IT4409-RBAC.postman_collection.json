@@ -1,0 +1,371 @@
+{
+  "info": {
+    "name": "IT4409 Ex3 - Fullstack RBAC",
+    "description": "Kiểm thử API RBAC. Chạy `npm run seed` trước khi chạy cả collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001/api/v1"
+    },
+    {
+      "key": "superAdminEmail",
+      "value": "huy.lq225333@sis.hust.edu.vn"
+    },
+    {
+      "key": "password",
+      "value": "Rbac@2026Seed!"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "tamperedToken",
+      "value": ""
+    },
+    {
+      "key": "invalidCredentialsMessage",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Bước 1 — Xác thực",
+      "item": [
+        {
+          "name": "1.1 Đăng nhập đúng (super-admin) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Có accessToken, tokenType Bearer, expiresIn\", () => {",
+                  "  pm.expect(b.accessToken).to.be.a(\"string\");",
+                  "  pm.expect(b.tokenType).to.eql(\"Bearer\");",
+                  "  pm.expect(b.expiresIn).to.be.a(\"number\");",
+                  "});",
+                  "pm.collectionVariables.set(\"token\", b.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"{{superAdminEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2a Sai mật khẩu → 401 INVALID_CREDENTIALS",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "const e = pm.response.json().error;",
+                  "pm.test(\"code INVALID_CREDENTIALS\", () => pm.expect(e.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.collectionVariables.set(\"invalidCredentialsMessage\", e.message);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"{{superAdminEmail}}\",\n  \"password\": \"Sai@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2b Sai email → 401, cùng thông điệp với sai mật khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "const e = pm.response.json().error;",
+                  "pm.test(\"code INVALID_CREDENTIALS\", () => pm.expect(e.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Cùng thông điệp với sai mật khẩu\", () => pm.expect(e.message).to.eql(pm.collectionVariables.get(\"invalidCredentialsMessage\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"khong.ton.tai@sis.hust.edu.vn\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.3 Thiếu password → 400 VALIDATION_ERROR có details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "const e = pm.response.json().error;",
+                  "pm.test(\"code VALIDATION_ERROR\", () => pm.expect(e.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"details có trường password\", () => pm.expect(e.details.some((d) => d.field === \"password\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"{{superAdminEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.4 GET /me không có Authorization → 401 UNAUTHENTICATED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"code UNAUTHENTICATED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHENTICATED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.5 GET /me token sửa 1 ký tự → 401 INVALID_TOKEN",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Sửa 1 ký tự ở đầu phần payload (sau dấu chấm thứ nhất):",
+                  "// nội dung đổi -> chữ ký server tính lại không khớp chữ ký trong token -> INVALID_TOKEN.",
+                  "const t = pm.collectionVariables.get(\"token\");",
+                  "const i = t.indexOf(\".\") + 1;",
+                  "pm.collectionVariables.set(\"tamperedToken\", t.slice(0, i) + (t[i] === \"e\" ? \"f\" : \"e\") + t.slice(i + 1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"code INVALID_TOKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_TOKEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tamperedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.6 GET /me đúng token → 200, có permissions, không có passwordHash",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const me = pm.response.json();",
+                  "pm.test(\"Có id, email, fullName, roles\", () => {",
+                  "  pm.expect(me.id).to.be.a(\"string\");",
+                  "  pm.expect(me.email).to.eql(pm.collectionVariables.get(\"superAdminEmail\"));",
+                  "  pm.expect(me.fullName).to.be.a(\"string\");",
+                  "  pm.expect(Array.isArray(me.roles)).to.eql(true);",
+                  "});",
+                  "pm.test(\"permissions là mảng đã sắp xếp\", () => {",
+                  "  pm.expect(Array.isArray(me.permissions)).to.eql(true);",
+                  "  pm.expect(me.permissions).to.eql([...me.permissions].sort());",
+                  "});",
+                  "pm.test(\"Không lộ passwordHash, _id, __v\", () => {",
+                  "  pm.expect(\"passwordHash\" in me).to.eql(false);",
+                  "  pm.expect(\"_id\" in me).to.eql(false);",
+                  "  pm.expect(\"__v\" in me).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
