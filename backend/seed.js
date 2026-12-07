@@ -92,7 +92,12 @@ const USERS = [
     email: "loi.tb225358@sis.hust.edu.vn",
     roles: ["member"], // CHỈ member: dùng cho T02, T23 (member bị 403)
   },
-  // TODO: thêm các bạn ngồi xung quanh (vai trò member)
+  // Các bạn ngồi xung quanh: vai trò member (mục 1.11)
+  {
+    fullName: "Vũ Quốc Anh",
+    email: "anh.vq235011@sis.hust.edu.vn",
+    roles: ["member"],
+  },
 ];
 
 async function seed() {
