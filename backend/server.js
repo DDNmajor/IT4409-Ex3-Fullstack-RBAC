@@ -7,6 +7,7 @@ const cors = require("cors");
 const { fail, detail } = require("./utils/http");
 
 const app = express();
+app.set("trust proxy", 1);
 
 const allowedOrigins = (process.env.CORS_ORIGINS || "")
   .split(",")
