@@ -16,8 +16,8 @@ const allowedOrigins = (process.env.CORS_ORIGINS || "")
 app.use(cors({
   origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)),
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-  allowedHeaders: ["Authorization", "Content-Type"],
-  exposedHeaders: ["Location"],
+  allowedHeaders: ["Authorization", "Content-Type", "If-None-Match"],
+  exposedHeaders: ["Location", "ETag", "Retry-After"], // cho JS đọc được 2 header mới
 }));
 
 app.use(express.json({ limit: "100kb" }));

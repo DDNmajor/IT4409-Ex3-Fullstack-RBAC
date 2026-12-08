@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const crypto = require("crypto");
 
 // Dùng chung cho POST /users và PUT /me/password (bảng 1.4)
 const PASSWORD_RE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
@@ -93,6 +94,25 @@ function roleView(r, userCount) {
   };
 }
 
+// Gửi JSON kèm ETag "mạnh" = mã băm nội dung.
+function sendWithETag(req, res, body) {
+  const json = JSON.stringify(body);
+  const etag = `"${crypto.createHash("sha1").update(json).digest("base64url")}"`;
+
+  res.set("Cache-Control", "private, no-cache");
+  res.set("ETag", etag);
+
+  const tags = (req.get("If-None-Match") || "")
+    .split(",")
+    .map((t) => t.trim().replace(/^W\//, ""));
+
+  if (tags.includes(etag) || tags.includes("*")) {
+    return res.status(304).end();
+  }
+
+  return res.type("json").send(json);
+}
+
 module.exports = {
   fail,
   detail,
@@ -106,4 +126,5 @@ module.exports = {
   roleView,
   roleSummary,
   PASSWORD_RE,
+  sendWithETag,
 };

@@ -6,6 +6,7 @@ const Permission = require("../models/Permission");
 const {
   fail,
   detail,
+  sendWithETag,
 } = require("../utils/http");
 
 const {
@@ -49,7 +50,7 @@ router.get(
     const permissions = await Permission.find(filter)
       .sort({ resource: 1, code: 1 });
 
-    res.json({
+    sendWithETag(req, res, {
       data: permissions.map((permission) => ({
         id: String(permission._id),
         code: permission.code,

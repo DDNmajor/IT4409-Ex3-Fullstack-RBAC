@@ -30,6 +30,10 @@
     .modal-content h3 { margin-top: 0; }
     .modal-content label { display: block; margin-top: 8px; }
     .modal-content input:not([type=checkbox]), .modal-content textarea { width: 100%; box-sizing: border-box; }
+    .profile-form { max-width: 400px; }
+    .profile-form label { display: block; margin-top: 8px; }
+    .profile-form input { width: 100%; box-sizing: border-box; }
+    .profile-form button { margin-top: 8px; }
     .check { display: flex !important; gap: 6px; }
     .modal-actions { margin-top: 12px; text-align: right; }
     .login { max-width: 340px; margin: 60px auto; }
@@ -144,7 +148,13 @@
         return () => window.removeEventListener("auth:expired", onExpired);
       }, [notify]);
 
-      const logout = () => { setToken(null); setMe(null); };
+      const endSession = (message) => {
+        setToken(null);
+        setMe(null);
+        if (message) notify("success", message);
+      };
+
+      const logout = () => endSession();
 
       if (checking) return <div className="container">Đang tải…</div>;
 
@@ -177,7 +187,7 @@
               </div>
               {current === "users" && <UsersPage me={me} notify={notify} reloadMe={loadMe} />}
               {current === "roles" && <RolesPage me={me} notify={notify} reloadMe={loadMe} />}
-              {current === "me" && <MyProfile me={me} />}
+                            {current === "me" && <MyProfile me={me} notify={notify} reloadMe={loadMe} onSessionEnd={endSession} />}
             </>
           )}
           {toast && <div className={`toast ${toast.type}`}>{toast.text}</div>}
@@ -796,16 +806,89 @@
     }
 
     //Tab Hồ sơ của tôi
-    function MyProfile({ me }) {
+    function MyProfile({ me, notify, reloadMe, onSessionEnd }) {
+      const [form, setForm] = useState({ fullName: me.fullName, phone: me.phone || "" });
+      const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+      const [errors, setErrors] = useState({});     // lỗi form hồ sơ
+      const [pwErrors, setPwErrors] = useState({}); // lỗi form mật khẩu (tách riêng để không đè nhau)
+      const [saving, setSaving] = useState(false);
+
+      const saveProfile = async (e) => {
+        e.preventDefault();
+        const fullName = form.fullName.trim();
+        const phone = form.phone.trim();
+        const v = {};
+        if (fullName.length < 2 || fullName.length > 100) v.fullName = "Họ tên 2–100 ký tự";
+        if (phone && !PHONE_RE.test(phone)) v.phone = "Số điện thoại dạng +84912345678";
+        setErrors(v);
+        if (Object.keys(v).length) return;
+
+        setSaving(true);
+        try {
+          await api.patch("/me", { fullName, phone: phone || null });
+          await reloadMe(); // cập nhật tên trên header
+          notify("success", "Đã cập nhật hồ sơ.");
+        } catch (err) {
+          if (err.status === 401) return;
+          const fe = fieldErrorsOf(err);
+          setErrors(fe);
+          if (!Object.keys(fe).length) notify("error", err.message);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      const changePassword = async (e) => {
+        e.preventDefault();
+        const v = {};
+        if (!pw.currentPassword) v.currentPassword = "Nhập mật khẩu hiện tại";
+        if (!PASSWORD_RE.test(pw.newPassword)) v.newPassword = "Mật khẩu ≥ 8 ký tự, có chữ hoa, số và ký tự đặc biệt";
+        else if (pw.newPassword === pw.currentPassword) v.newPassword = "Mật khẩu mới phải khác mật khẩu hiện tại";
+        if (pw.confirm !== pw.newPassword) v.confirm = "Nhập lại không khớp"; // confirm chỉ kiểm tra ở client
+        setPwErrors(v);
+        if (Object.keys(v).length) return;
+
+        setSaving(true);
+        try {
+          await api.put("/me/password", { currentPassword: pw.currentPassword, newPassword: pw.newPassword });
+          onSessionEnd("Đổi mật khẩu thành công. Vui lòng đăng nhập lại.");
+        } catch (err) {
+          if (err.status === 401) return;
+          const fe = fieldErrorsOf(err);
+          setPwErrors(fe);
+          if (!Object.keys(fe).length) notify("error", err.message);
+        } finally {
+          setSaving(false);
+        }
+      };
+
       return (
         <div>
-          <p><b>Họ tên:</b> {me.fullName}</p>
           <p><b>Email:</b> {me.email}</p>
-          <p><b>Số điện thoại:</b> {me.phone || "—"}</p>
           <p><b>Vai trò:</b> {me.roles.map((r) => <span key={r.id} className="badge">{r.name}</span>)}</p>
           <p><b>Quyền hiệu lực:</b> {me.permissions.length
             ? me.permissions.map((p) => <span key={p} className="badge">{p}</span>)
             : <span className="muted">(không có quyền quản trị)</span>}</p>
+
+          <h3>Sửa hồ sơ</h3>
+          <form className="profile-form" onSubmit={saveProfile}>
+            <label>Họ tên *<input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></label>
+            {errors.fullName && <p className="error">{errors.fullName}</p>}
+            <label>Số điện thoại<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+            {errors.phone && <p className="error">{errors.phone}</p>}
+            <button type="submit" disabled={saving}>Lưu hồ sơ</button>
+          </form>
+
+          <h3>Đổi mật khẩu</h3>
+          <form className="profile-form" onSubmit={changePassword}>
+            {[["currentPassword", "Mật khẩu hiện tại"], ["newPassword", "Mật khẩu mới"], ["confirm", "Nhập lại mật khẩu mới"]].map(([k, label]) => (
+              <label key={k}>{label}
+                <input type="password" value={pw[k]} onChange={(e) => setPw({ ...pw, [k]: e.target.value })} />
+                {pwErrors[k] && <p className="error">{pwErrors[k]}</p>}
+              </label>
+            ))}
+            <button type="submit" disabled={saving}>Đổi mật khẩu</button>
+          </form>
         </div>
       );
     }
